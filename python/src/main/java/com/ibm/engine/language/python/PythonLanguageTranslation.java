@@ -68,12 +68,39 @@ public class PythonLanguageTranslation implements ILanguageTranslation<Tree> {
             // well as the "invoked object type" (`cryptography.hazmat.primitives.asymmetric.dsa`)
             // used in the rule's `forObjectTypes`
             if (callExpression.callee() instanceof QualifiedExpression qualifiedExpression) {
-                return PythonSemantic.resolveTreeType(qualifiedExpression.name());
+                return PythonSemantic.resolveTreeType(qualifiedExpression.name())
+                        .map(type -> requireResolvedOwner(type, qualifiedExpression.name()));
             } else if (callExpression.callee() instanceof Name functionName) {
-                return PythonSemantic.resolveTreeType(functionName);
+                return PythonSemantic.resolveTreeType(functionName)
+                        .map(type -> requireResolvedOwner(type, functionName));
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Packages whose rules match generic method names ({@code new}, {@code generate}, {@code
+     * split}, ...). When the type of a call's receiver cannot be resolved, {@link
+     * PythonSemantic#resolveTreeType} accepts every type, so for these packages the method name
+     * alone would decide, and {@code anything.new(...)} or {@code text.split(":")} would be
+     * reported. An owner type in one of these packages therefore only matches when the callee's
+     * fully qualified name really resolves into it.
+     */
+    private static final List<String> PACKAGES_REQUIRING_RESOLVED_OWNER =
+            List.of("Crypto.", "Cryptodome.");
+
+    @Nonnull
+    private static IType requireResolvedOwner(@Nonnull IType type, @Nonnull Name callee) {
+        final String calleeFullyQualifiedName =
+                Optional.ofNullable(callee.symbol()).map(Symbol::fullyQualifiedName).orElse(null);
+        return (String ownerType) -> {
+            if (PACKAGES_REQUIRING_RESOLVED_OWNER.stream().noneMatch(ownerType::startsWith)) {
+                return type.is(ownerType);
+            }
+            return calleeFullyQualifiedName != null
+                    && calleeFullyQualifiedName.startsWith(ownerType + ".")
+                    && type.is(ownerType);
+        };
     }
 
     @Override
