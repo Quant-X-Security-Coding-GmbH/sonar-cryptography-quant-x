@@ -45,18 +45,22 @@
         <cyclonedx-maven-plugin.version>2.9.2</cyclonedx-maven-plugin.version>
         <checkstyle.version>10.15.0</checkstyle.version>
 
-        <sonar.version>25.9.0.112764</sonar.version>
+        <sonar.version>26.12.0.136340</sonar.version>
+        <!-- Scanner Engine version shipped with SonarQube 26.12. -->
+        <sonar.scanner.engine.version>13.23.0.7057</sonar.scanner.engine.version>
         <!-- Minimum Plugin API supplied by SonarQube 26.1. -->
         <sonar.minVersion>13.4.3.4290</sonar.minVersion>
         <sonar.plugin.api.version>13.11.0.4459</sonar.plugin.api.version>
         <!-- Compile and test against the minimum Java and Python analyzers declared in the plugin manifest. -->
         <sonar.java.version>8.22.0.41895</sonar.java.version>
         <sonar.python.version>5.14.2.29072</sonar.python.version>
-        <sonar.go.version>1.32.0.5128</sonar.go.version>
-        <!-- Update both source revisions with sonar.go.version. GitOrigin-RevId in
-             the public commit must match the plugin JAR's Implementation-Build. -->
-        <sonar.go.source.revision>a7de104eea09927509592bf68fa7ac69a7ecc075</sonar.go.source.revision>
-        <sonar.go.source.origin-revision>f05477beb84a17dfed5c3ffbe57038b1fa260702</sonar.go.source.origin-revision>
+        <sonar.go.version>1.49.0.9582</sonar.go.version>
+        <!-- These revisions are only for source redistribution and the third-party notice.
+             The public snapshot was verified against the Maven Java sources and native sources. -->
+        <sonar.go.source.revision>6c0e748647b857e62ef7ada3f8da549193497af3</sonar.go.source.revision>
+        <sonar.go.source.origin-revision>f3885eace49d3edad8233e3657697b14624b0333</sonar.go.source.origin-revision>
+        <sonar.go.implementation-build>24acb6b6ff3d3ec110970086d3b87281d6fb5894</sonar.go.implementation-build>
+        <sonar.go.native.build-revision>75a8242d114d980dc1c1f1c7012f2a1ab70b6d3e</sonar.go.native.build-revision>
         <sonar.analyzer-commons.version>2.30.0.5193</sonar.analyzer-commons.version>
 
         <google-java-format.version>2.0.0</google-java-format.version>
@@ -75,7 +79,7 @@
         <dependency>
           <groupId>org.apache.commons</groupId>
           <artifactId>commons-lang3</artifactId>
-          <version>3.20.0</version>
+          <version>3.22.0</version>
         </dependency>
         <dependency>
           <groupId>org.junit</groupId>
@@ -87,7 +91,7 @@
         <dependency>
           <groupId>ch.qos.logback</groupId>
           <artifactId>logback-core</artifactId>
-          <version>1.5.35</version>
+          <version>1.6.8</version>
           <scope>test</scope>
         </dependency>
         <dependency>
@@ -106,6 +110,16 @@
           <artifactId>sonar-analyzer-test-commons</artifactId>
           <version>${sonar.analyzer-commons.version}</version>
           <scope>test</scope>
+        </dependency>
+        <dependency>
+          <groupId>org.sonarsource.scanner.engine</groupId>
+          <artifactId>plugin-api-scanner-impl</artifactId>
+          <version>${sonar.scanner.engine.version}</version>
+        </dependency>
+        <dependency>
+          <groupId>org.sonarsource.scanner.engine</groupId>
+          <artifactId>sensor-test-fixtures</artifactId>
+          <version>${sonar.scanner.engine.version}</version>
         </dependency>
         <dependency>
           <groupId>org.sonarsource.java</groupId>
