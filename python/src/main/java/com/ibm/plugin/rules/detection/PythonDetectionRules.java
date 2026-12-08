@@ -34,6 +34,13 @@ import com.ibm.plugin.rules.detection.hash.PycaHashWrapper;
 import com.ibm.plugin.rules.detection.kdf.PycaKDF;
 import com.ibm.plugin.rules.detection.keyagreement.PycaKeyAgreement;
 import com.ibm.plugin.rules.detection.mac.PycaMAC;
+import com.ibm.plugin.rules.detection.pycryptodome.PycryptodomeCipher;
+import com.ibm.plugin.rules.detection.pycryptodome.PycryptodomeHash;
+import com.ibm.plugin.rules.detection.pycryptodome.PycryptodomeMac;
+import com.ibm.plugin.rules.detection.pycryptodome.PycryptodomeProtocol;
+import com.ibm.plugin.rules.detection.pycryptodome.PycryptodomePublicKey;
+import com.ibm.plugin.rules.detection.pycryptodome.PycryptodomeRandom;
+import com.ibm.plugin.rules.detection.pycryptodome.PycryptodomeSignature;
 import com.ibm.plugin.rules.detection.symmetric.PycaCipher;
 import com.ibm.plugin.rules.detection.wrapping.PycaWrapping;
 import java.util.List;
@@ -61,7 +68,15 @@ public final class PythonDetectionRules extends DetectionRuleSet<Tree> {
                         RuleSets.rulesOf(PycaMAC.class).stream(),
                         RuleSets.rulesOf(PycaWrapping.class).stream(),
                         RuleSets.rulesOf(PycaKDF.class).stream(),
-                        RuleSets.rulesOf(PycaFernet.class).stream())
+                        RuleSets.rulesOf(PycaFernet.class).stream(),
+                        // PyCryptodome (Crypto.*) and PyCryptodomex (Cryptodome.*)
+                        RuleSets.rulesOf(PycryptodomeCipher.class).stream(),
+                        RuleSets.rulesOf(PycryptodomeHash.class).stream(),
+                        RuleSets.rulesOf(PycryptodomeMac.class).stream(),
+                        RuleSets.rulesOf(PycryptodomePublicKey.class).stream(),
+                        RuleSets.rulesOf(PycryptodomeSignature.class).stream(),
+                        RuleSets.rulesOf(PycryptodomeProtocol.class).stream(),
+                        RuleSets.rulesOf(PycryptodomeRandom.class).stream())
                 .flatMap(i -> i)
                 .toList();
     }

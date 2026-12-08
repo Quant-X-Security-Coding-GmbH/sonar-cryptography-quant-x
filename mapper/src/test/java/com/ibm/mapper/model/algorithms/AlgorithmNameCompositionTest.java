@@ -25,7 +25,10 @@ import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Mac;
 import com.ibm.mapper.model.Mode;
 import com.ibm.mapper.model.Padding;
+import com.ibm.mapper.model.PasswordBasedKeyDerivationFunction;
+import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.Signature;
+import com.ibm.mapper.model.TagLength;
 import com.ibm.mapper.model.algorithms.ascon.Ascon128;
 import com.ibm.mapper.model.algorithms.ascon.AsconHash;
 import com.ibm.mapper.model.algorithms.ascon.AsconXof;
@@ -168,5 +171,38 @@ class AlgorithmNameCompositionTest {
         assertThat(new KDFDoublePipeline(TEST).asString()).isEqualTo("SP800_108_DoublePipelineKDF");
         assertThat(new ANSIX942(TEST).asString()).isEqualTo("ANSI-KDF-X9.42");
         assertThat(new ANSIX963(TEST).asString()).isEqualTo("ANSI-KDF-X9.63");
+    }
+
+    @Test
+    void bcryptName() {
+        assertThat(new Bcrypt(TEST).asString()).isEqualTo("bcrypt");
+        assertThat(new Bcrypt(12, TEST).asString()).isEqualTo("bcrypt-12");
+        assertThat(new Bcrypt(TEST).getKind()).isEqualTo(PasswordBasedKeyDerivationFunction.class);
+    }
+
+    @Test
+    void argon2Name() {
+        assertThat(new Argon2(Argon2.Variant.ID, TEST).asString()).isEqualTo("Argon2id");
+        assertThat(new Argon2(Argon2.Variant.I, TEST).asString()).isEqualTo("Argon2i");
+        assertThat(new Argon2(Argon2.Variant.D, TEST).asString()).isEqualTo("Argon2d");
+
+        final Argon2 argon2 = new Argon2(Argon2.Variant.ID, 65536, 3, 4, TEST);
+        assertThat(argon2.asString()).isEqualTo("Argon2id-65536-3-4");
+        // the salt length is kept in bits and named in bytes
+        argon2.put(new SaltLength(128, TEST));
+        assertThat(argon2.asString()).isEqualTo("Argon2id-65536-3-4-16");
+        // the tag length cannot be named: the secret and associated data lengths before it are
+        // unknown
+        argon2.put(new TagLength(256, TEST));
+        assertThat(argon2.asString()).isEqualTo("Argon2id-65536-3-4-16");
+        assertThat(argon2.getKind()).isEqualTo(PasswordBasedKeyDerivationFunction.class);
+
+        // a salt length alone does not skip the unknown parameters before it
+        final Argon2 withoutCosts = new Argon2(Argon2.Variant.ID, TEST);
+        withoutCosts.put(new SaltLength(128, TEST));
+        assertThat(withoutCosts.asString()).isEqualTo("Argon2id");
+
+        // deepCopy keeps the parameters held outside the children
+        assertThat(argon2.deepCopy().asString()).isEqualTo("Argon2id-65536-3-4-16");
     }
 }

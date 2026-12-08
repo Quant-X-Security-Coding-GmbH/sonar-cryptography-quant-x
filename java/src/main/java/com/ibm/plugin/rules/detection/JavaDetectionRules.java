@@ -28,6 +28,9 @@ import com.ibm.plugin.rules.detection.dcm4che.Dcm4cheConnectionTls;
 import com.ibm.plugin.rules.detection.dcm4che.Dcm4cheDicom;
 import com.ibm.plugin.rules.detection.jca.JcaDetectionRules;
 import com.ibm.plugin.rules.detection.random.SecureRandomGetInstance;
+import com.ibm.plugin.rules.detection.spring.SpringEncryptors;
+import com.ibm.plugin.rules.detection.spring.SpringKeyGenerators;
+import com.ibm.plugin.rules.detection.spring.SpringPasswordEncoders;
 import com.ibm.plugin.rules.detection.ssl.SSLDetectionRules;
 import java.util.List;
 import java.util.stream.Stream;
@@ -46,6 +49,9 @@ public final class JavaDetectionRules extends DetectionRuleSet<Tree> {
                         RuleSets.rulesOf(Dcm4cheConnectionTls.class).stream(),
                         RuleSets.rulesOf(Dcm4cheDicom.class).stream(),
                         RuleSets.rulesOf(AuthDetectionRules.class).stream(),
+                        RuleSets.rulesOf(SpringPasswordEncoders.class).stream(),
+                        RuleSets.rulesOf(SpringEncryptors.class).stream(),
+                        RuleSets.rulesOf(SpringKeyGenerators.class).stream(),
                         RuleSets.rulesOf(SecureRandomGetInstance.class).stream())
                 .flatMap(i -> i)
                 .toList();
