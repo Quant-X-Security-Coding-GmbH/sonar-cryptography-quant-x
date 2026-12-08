@@ -29,6 +29,8 @@ import com.ibm.engine.model.context.ProtocolContext;
 import com.ibm.mapper.model.AuthenticatedEncryption;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.MessageDigest;
+import com.ibm.mapper.model.ParameterSetIdentifier;
+import com.ibm.mapper.model.algorithms.Bcrypt;
 import com.ibm.mapper.model.functionality.KeyDerivation;
 import java.util.List;
 import javax.annotation.Nonnull;
@@ -80,6 +82,17 @@ class PycryptodomeProtocolTest extends PycryptodomeTestBase {
             case 14 -> {
                 assertThat(capturedParameter(children)).isEqualTo("SHA256");
                 assertThat(child(root, MessageDigest.class).asString()).isEqualTo("SHA-256");
+            }
+            case 16, 23, 25 -> {
+                // cost: positional, keyword, and through a variable
+                final String cost = line == 16 ? "12" : line == 23 ? "14" : "10";
+                assertThat(root).isInstanceOf(Bcrypt.class);
+                assertThat(child(root, ParameterSetIdentifier.class).asString()).isEqualTo(cost);
+            }
+            case 17 -> {
+                // bcrypt_check takes no cost
+                assertThat(root).isInstanceOf(Bcrypt.class);
+                assertThat(root.getChildren()).doesNotContainKey(ParameterSetIdentifier.class);
             }
             case 20 -> {
                 assertThat(capturedParameter(children)).isEqualTo("AES256_GCM");

@@ -42,12 +42,12 @@ import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Mac;
 import com.ibm.mapper.model.ParameterSetIdentifier;
-import com.ibm.mapper.model.PasswordBasedKeyDerivationFunction;
 import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.Unknown;
 import com.ibm.mapper.model.algorithms.AES;
+import com.ibm.mapper.model.algorithms.Bcrypt;
 import com.ibm.mapper.model.algorithms.Blowfish;
 import com.ibm.mapper.model.algorithms.CMAC;
 import com.ibm.mapper.model.algorithms.ChaCha20;
@@ -502,10 +502,12 @@ public final class PycryptodomeTranslator {
                     }
                     case "HKDF" -> new HKDF(location);
                     case "scrypt" -> new Scrypt(location);
-                    // bcrypt has no model class yet
-                    case "bcrypt", "bcrypt_check" ->
-                            new com.ibm.mapper.model.Algorithm(
-                                    "bcrypt", PasswordBasedKeyDerivationFunction.class, location);
+                    // bcrypt(password, cost, salt=None); bcrypt_check(password, bcrypt_hash)
+                    case "bcrypt" ->
+                            PycryptodomeCallArguments.integer(call, "cost", 1)
+                                    .map(cost -> new Bcrypt(cost, location))
+                                    .orElseGet(() -> new Bcrypt(location));
+                    case "bcrypt_check" -> new Bcrypt(location);
                     case "SP800_108_Counter" -> new KDFCounter(location);
                     default -> null;
                 };

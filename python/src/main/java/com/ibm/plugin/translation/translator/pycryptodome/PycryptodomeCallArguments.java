@@ -34,7 +34,8 @@ import org.sonar.plugins.python.api.tree.Tree;
  * Reads arguments of the call a PyCryptodome finding was made on. The detection rules capture
  * algorithm parameters themselves; this helper answers what a node-by-node translation cannot see:
  * whether an optional parameter was passed at all (to apply the library default only when it was
- * not), and string parameters that select the algorithm itself ({@code truncate}, {@code curve}).
+ * not), and parameters that select the algorithm itself ({@code truncate}, {@code curve}, the
+ * bcrypt {@code cost}).
  */
 final class PycryptodomeCallArguments {
 
@@ -64,6 +65,18 @@ final class PycryptodomeCallArguments {
                     final List<ResolvedValue<String, Tree>> values =
                             PythonSemantic.resolveValues(
                                     String.class, expression, List.of(), null, false, null);
+                    return values.stream().map(ResolvedValue::value).findFirst();
+                });
+    }
+
+    /** The parameter's value resolved to an integer, e.g. a literal or a variable assigned one. */
+    @Nonnull
+    static Optional<Integer> integer(@Nonnull Tree call, @Nonnull String keyword, int position) {
+        return argument(call, keyword, position)
+                .flatMap(expression -> {
+                    final List<ResolvedValue<Integer, Tree>> values =
+                            PythonSemantic.resolveValues(
+                                    Integer.class, expression, List.of(), null, false, null);
                     return values.stream().map(ResolvedValue::value).findFirst();
                 });
     }

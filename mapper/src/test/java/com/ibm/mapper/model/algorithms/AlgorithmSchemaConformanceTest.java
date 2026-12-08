@@ -25,6 +25,7 @@ import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Mode;
+import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.ascon.Ascon128;
 import com.ibm.mapper.model.algorithms.ascon.AsconHash;
@@ -91,7 +92,15 @@ class AlgorithmSchemaConformanceTest {
                     Map.entry("padding", "[A-Za-z0-9]+"),
                     Map.entry("kdf", "[A-Za-z0-9\\-]+"),
                     Map.entry("mac", "[A-Za-z0-9\\-]+"),
-                    Map.entry("namedGroup", "[A-Za-z0-9.\\-]+"));
+                    Map.entry("namedGroup", "[A-Za-z0-9.\\-]+"),
+                    Map.entry("cost", "\\d+"),
+                    Map.entry("memoryKiB", "\\d+"),
+                    Map.entry("passes", "\\d+"),
+                    Map.entry("parallelism", "\\d+"),
+                    Map.entry("saltLenBytes", "\\d+"),
+                    Map.entry("secretLenBytes", "\\d+"),
+                    Map.entry("associatedDataLenBytes", "\\d+"),
+                    Map.entry("tagLenBytes", "\\d+"));
 
     /** Translates a CycloneDX pattern-format string into an anchored-free Java regex body. */
     static String toRegex(String pattern) {
@@ -226,5 +235,22 @@ class AlgorithmSchemaConformanceTest {
                 "SP800_108_(CounterKDF|FeedbackKDF|DoublePipelineKDF|KMAC)[-{prfFunction}][-{dkmLength}]",
                 new KDFCounter(TEST));
         assertConforms("ANSI-KDF-X9.63[-{hashAlgorithm}]", new ANSIX963(TEST));
+    }
+
+    @Test
+    void passwordHashesConform() {
+        assertConforms("bcrypt[-{cost}]", new Bcrypt(TEST));
+        assertConforms("bcrypt[-{cost}]", new Bcrypt(12, TEST));
+
+        final String argon2 =
+                "Argon2(id|i|d)[-{memoryKiB}][-{passes}][-{parallelism}][-{saltLenBytes}]"
+                        + "[-{secretLenBytes}][-{associatedDataLenBytes}][-{tagLenBytes}]";
+        for (Argon2.Variant variant : Argon2.Variant.values()) {
+            assertConforms(argon2, new Argon2(variant, TEST));
+        }
+        final Argon2 withParameters = new Argon2(Argon2.Variant.ID, 19456, 2, 1, TEST);
+        assertConforms(argon2, withParameters);
+        withParameters.put(new SaltLength(128, TEST));
+        assertConforms(argon2, withParameters);
     }
 }
