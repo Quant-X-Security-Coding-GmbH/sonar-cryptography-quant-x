@@ -38,6 +38,7 @@ import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.ITranslator;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.plugin.rules.detection.spring.SpringRules;
 import com.ibm.plugin.translation.translator.contexts.JavaAlgorithmParameterContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.JavaAuthContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.JavaCipherContextTranslator;
@@ -49,6 +50,7 @@ import com.ibm.plugin.translation.translator.contexts.JavaPRNGContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.JavaProtocolContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.JavaSecretKeyContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.JavaSignatureContextTranslator;
+import com.ibm.plugin.translation.translator.spring.SpringTranslator;
 import java.util.List;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -82,6 +84,11 @@ public final class JavaTranslator
                 getDetectionContextFrom(value.getLocation(), bundleIdentifier, filePath);
         if (detectionLocation == null) {
             return Optional.empty();
+        }
+
+        // Spring Security Crypto: translated per call, whatever the context
+        if (SpringRules.BUNDLE_IDENTIFIER.equals(bundleIdentifier.getIdentifier())) {
+            return new SpringTranslator().translate(value, detectionLocation);
         }
 
         // cipher context
