@@ -26,9 +26,14 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.sonar.plugins.python.api.symbols.Symbol;
+import org.sonar.plugins.python.api.symbols.Usage;
 import org.sonar.plugins.python.api.tree.Argument;
+import org.sonar.plugins.python.api.tree.AssignmentStatement;
 import org.sonar.plugins.python.api.tree.CallExpression;
+import org.sonar.plugins.python.api.tree.Expression;
+import org.sonar.plugins.python.api.tree.ExpressionList;
 import org.sonar.plugins.python.api.tree.Name;
 import org.sonar.plugins.python.api.tree.QualifiedExpression;
 import org.sonar.plugins.python.api.tree.RegularArgument;
@@ -69,10 +74,14 @@ public class PythonLanguageTranslation implements ILanguageTranslation<Tree> {
             // used in the rule's `forObjectTypes`
             if (callExpression.callee() instanceof QualifiedExpression qualifiedExpression) {
                 return PythonSemantic.resolveTreeType(qualifiedExpression.name())
-                        .map(type -> requireResolvedOwner(type, qualifiedExpression.name()));
+                        .map(type ->
+                                requireResolvedOwner(
+                                        type,
+                                        qualifiedExpression.name(),
+                                        qualifiedExpression.qualifier()));
             } else if (callExpression.callee() instanceof Name functionName) {
                 return PythonSemantic.resolveTreeType(functionName)
-                        .map(type -> requireResolvedOwner(type, functionName));
+                        .map(type -> requireResolvedOwner(type, functionName, null));
             }
         }
         return Optional.empty();
@@ -89,11 +98,74 @@ public class PythonLanguageTranslation implements ILanguageTranslation<Tree> {
     private static final List<String> PACKAGES_REQUIRING_RESOLVED_OWNER =
             List.of("Crypto.", "Cryptodome.");
 
+    /**
+     * Packages whose rules also have to match calls on receivers of unknown type (a pyca key
+     * returned from elsewhere, {@code private_key.sign(...)}), so an unresolved receiver keeps
+     * matching. A receiver that evidently is something else, though, does not: see {@link
+     * #receiverBelongsToOtherOwner}.
+     */
+    private static final List<String> PACKAGES_REJECTING_OTHER_OWNERS = List.of("cryptography.");
+
+    /**
+     * Whether the receiver of a call evidently is not the rule's owner type, although its type is
+     * unresolved:
+     *
+     * <ul>
+     *   <li>it is written as a reference to another class, {@code mlkem.MLKEM768PrivateKey} in
+     *       {@code mlkem.MLKEM768PrivateKey.generate()} for the owner {@code X25519PrivateKey};
+     *   <li>it is a variable that is only ever assigned objects constructed by calls outside the
+     *       owner's package, {@code pkey = crypto.PKey()} before pyOpenSSL's {@code
+     *       pkey.generate_key(...)} for the owner {@code Fernet}.
+     * </ul>
+     */
+    private static boolean receiverBelongsToOtherOwner(
+            @Nullable Expression receiver, @Nonnull String ownerType) {
+        final String ownerName = ownerType.substring(ownerType.lastIndexOf('.') + 1);
+        if (receiver instanceof QualifiedExpression qualifiedReceiver) {
+            final String receiverName = qualifiedReceiver.name().name();
+            return isClassName(ownerName)
+                    && isClassName(receiverName)
+                    && !receiverName.equals(ownerName);
+        }
+        if (receiver instanceof Name name && name.symbol() != null) {
+            final String ownerPackage = ownerType.substring(0, ownerType.indexOf('.') + 1);
+            final List<Usage> bindings =
+                    name.symbol().usages().stream().filter(Usage::isBindingUsage).toList();
+            return !bindings.isEmpty()
+                    && bindings.stream()
+                            .allMatch(binding -> constructedOutside(binding.tree(), ownerPackage));
+        }
+        return false;
+    }
+
+    private static boolean isClassName(@Nonnull String name) {
+        return !name.isEmpty() && Character.isUpperCase(name.charAt(0));
+    }
+
+    /** Whether the binding is {@code name = call(...)} with a call resolved outside the package. */
+    private static boolean constructedOutside(@Nonnull Tree binding, @Nonnull String ownerPackage) {
+        if (!(binding.parent() instanceof ExpressionList targets)
+                || targets.expressions().size() != 1
+                || !(targets.parent() instanceof AssignmentStatement assignment)
+                || assignment.lhsExpressions().size() != 1
+                || !(assignment.assignedValue() instanceof CallExpression call)) {
+            return false;
+        }
+        final Symbol callee = call.calleeSymbol();
+        final String calleeName = callee == null ? null : callee.fullyQualifiedName();
+        return calleeName != null && !calleeName.startsWith(ownerPackage);
+    }
+
     @Nonnull
-    private static IType requireResolvedOwner(@Nonnull IType type, @Nonnull Name callee) {
+    private static IType requireResolvedOwner(
+            @Nonnull IType type, @Nonnull Name callee, @Nullable Expression receiver) {
         final String calleeFullyQualifiedName =
                 Optional.ofNullable(callee.symbol()).map(Symbol::fullyQualifiedName).orElse(null);
         return (String ownerType) -> {
+            if (PACKAGES_REJECTING_OTHER_OWNERS.stream().anyMatch(ownerType::startsWith)
+                    && receiverBelongsToOtherOwner(receiver, ownerType)) {
+                return false;
+            }
             if (PACKAGES_REQUIRING_RESOLVED_OWNER.stream().noneMatch(ownerType::startsWith)) {
                 return type.is(ownerType);
             }
