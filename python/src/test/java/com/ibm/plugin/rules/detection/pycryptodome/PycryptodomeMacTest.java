@@ -78,6 +78,11 @@ class PycryptodomeMacTest extends PycryptodomeTestBase {
                 assertThat(capturedParameter(children)).isEqualTo("ChaCha20");
                 assertThat(child(root, StreamCipher.class).asString()).isEqualTo("ChaCha20");
             }
+            case 27 -> {
+                // the lookup resolves to every module in the table; AES is no digest
+                assertThat(root.asString()).isEqualTo("HMAC-SHA-256");
+                assertThat(root.getChildren()).doesNotContainKey(BlockCipher.class);
+            }
             default -> assertThat(children).isEmpty();
         }
     }

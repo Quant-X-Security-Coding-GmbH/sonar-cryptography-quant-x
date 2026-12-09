@@ -144,7 +144,7 @@ public final class PycryptodomeTranslator {
                         return hash;
                     });
         } else if (context.is(MacContext.class)) {
-            return mac(value, location);
+            return mac(value, context, location);
         } else if (context.is(PrivateKeyContext.class)) {
             return generatedKey(value, context, location);
         } else if (context.is(PublicKeyContext.class)) {
@@ -319,11 +319,18 @@ public final class PycryptodomeTranslator {
 
     @Nonnull
     private static Optional<INode> mac(
-            @Nonnull IValue<Tree> value, @Nonnull DetectionLocation location) {
+            @Nonnull IValue<Tree> value,
+            @Nonnull DetectionContext context,
+            @Nonnull DetectionLocation location) {
         if (value instanceof Algorithm<Tree> parameter) {
-            // digestmod of HMAC, or ciphermod/cipher of CMAC/Poly1305
-            return digestByName(parameter.asString(), location)
-                    .or(() -> macCipher(parameter.asString(), location));
+            // digestmod of HMAC takes only hash modules, ciphermod/cipher of CMAC/Poly1305 only
+            // ciphers: a digestmod resolved from a table that also lists ciphers (impacket's
+            // ALGORITHMS_DATA) must not turn AES or DES3 into the HMAC's digest
+            return context.get("kind")
+                    .flatMap(kind ->
+                            "hmac".equals(kind)
+                                    ? digestByName(parameter.asString(), location)
+                                    : macCipher(parameter.asString(), location));
         } else if (!(value instanceof ValueAction<Tree>)) {
             return Optional.empty();
         }

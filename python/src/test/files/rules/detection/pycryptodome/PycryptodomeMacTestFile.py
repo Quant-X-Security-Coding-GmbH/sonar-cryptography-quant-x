@@ -11,3 +11,17 @@ def macs(key, data):
     Poly1305.new(key=key, cipher=ChaCha20)  # Noncompliant {{(Mac) Poly1305}}
     KMAC128.new(key=key, mac_len=32)  # Noncompliant {{(Mac) KMAC128}}
     KMAC256.new(key=key, mac_len=64)  # Noncompliant {{(Mac) KMAC256}}
+
+
+
+
+# like impacket's DPAPI table: hash and cipher modules side by side
+ALGORITHMS = {
+    1: (160, SHA256, None),
+    2: (256, AES, AES.MODE_CBC),
+}
+
+
+class Blob:
+    def table_digest(self, key):
+        HMAC.new(key, digestmod=ALGORITHMS[self["HashAlgo"]][1])  # Noncompliant {{(Mac) HMAC-SHA-256}}
