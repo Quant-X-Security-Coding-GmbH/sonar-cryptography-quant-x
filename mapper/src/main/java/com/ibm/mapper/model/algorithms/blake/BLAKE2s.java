@@ -23,7 +23,6 @@ import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.DigestSize;
 import com.ibm.mapper.model.IPrimitive;
 import com.ibm.mapper.model.MessageDigest;
-import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
@@ -60,7 +59,8 @@ public final class BLAKE2s extends Algorithm implements MessageDigest {
 
     public BLAKE2s(boolean isParallel, @Nonnull DetectionLocation detectionLocation) {
         super(NAME + (isParallel ? "p" : ""), MessageDigest.class, detectionLocation);
-        this.put(new SaltLength(64, detectionLocation));
+        // The salt is optional in BLAKE2: no SaltLength unless a salt is actually passed,
+        // otherwise every hash would appear as a salt in the CBOM
     }
 
     public BLAKE2s(

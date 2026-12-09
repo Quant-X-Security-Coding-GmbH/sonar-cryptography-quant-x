@@ -119,6 +119,13 @@ class AlgorithmNameCompositionTest {
     }
 
     @Test
+    void blake2HasNoSaltUnlessOneIsPassed() {
+        // the salt is optional; a default SaltLength turned every BLAKE2 hash into a CBOM salt
+        assertThat(new BLAKE2b(TEST).hasChildOfType(SaltLength.class)).isEmpty();
+        assertThat(new BLAKE2s(256, false, TEST).hasChildOfType(SaltLength.class)).isEmpty();
+    }
+
+    @Test
     void xmssmtDropsCaretSeparator() {
         assertThat(new XMSSMT(TEST).asString()).isEqualTo("XMSSMT");
     }
