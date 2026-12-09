@@ -69,8 +69,9 @@ public final class PycaDSA extends DetectionRuleSet<Tree> {
                     .createDetectionRule()
                     .forObjectTypes(TYPE)
                     .forMethods("generate_private_key")
-                    .withMethodParameter("int")
+                    .withNamedMethodParameter("key_size", "int")
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
+                    .withOptionalNamedMethodParameter("backend", ANY) // cryptography < 3.1
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "DSA")))
                     .inBundle(() -> "Pyca")
                     .withDependingDetectionRules(List.of(SIGN_DSA));

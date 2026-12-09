@@ -19,6 +19,8 @@
  */
 package com.ibm.plugin.rules.detection.symmetric;
 
+import static com.ibm.engine.detection.MethodMatcher.ANY;
+
 import com.ibm.engine.model.CipherAction;
 import com.ibm.engine.model.context.CipherContext;
 import com.ibm.engine.model.factory.AlgorithmFactory;
@@ -89,34 +91,46 @@ public final class PycaCipher extends DetectionRuleSet<Tree> {
                     .createDetectionRule()
                     .forObjectTypes("cryptography.hazmat.primitives.ciphers")
                     .forMethods("Cipher")
-                    .withMethodParameter("cryptography.hazmat.primitives.ciphers.algorithms.*")
+                    .withNamedMethodParameter(
+                            "algorithm", "cryptography.hazmat.primitives.ciphers.algorithms.*")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .addDependingDetectionRules(followingNewCipherRules())
-                    .withMethodParameter("cryptography.hazmat.primitives.ciphers.modes.*")
+                    .withNamedMethodParameter(
+                            "mode", "cryptography.hazmat.primitives.ciphers.modes.*")
                     .shouldBeDetectedAs(new ModeFactory<>())
                     .asChildOfParameterWithId(0)
+                    .withOptionalNamedMethodParameter("backend", ANY) // cryptography < 3.1
                     .buildForContext(new CipherContext())
                     .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
-    private static final IDetectionRule<Tree> STREAM_CIPHER =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("cryptography.hazmat.primitives.ciphers")
-                    .forMethods("Cipher")
-                    .withMethodParameter("cryptography.hazmat.primitives.ciphers.algorithms.*")
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .addDependingDetectionRules(followingNewCipherRules())
-                    .withMethodParameter("None")
-                    .shouldBeDetectedAs(new ModeFactory<>())
-                    .asChildOfParameterWithId(0)
-                    .buildForContext(new CipherContext())
-                    .inBundle(() -> "Pyca")
-                    .withoutDependingDetectionRules();
+    // Stream ciphers take mode=None. The rule names the algorithm classes: with a bare
+    // "algorithms.*", Cipher(algorithms.AES(key), mode(iv)) with a mode of unresolved type would
+    // match this rule as well as NEW_CIPHER and be reported twice.
+    private static IDetectionRule<Tree> streamCipher(@Nonnull String algorithm) {
+        return new DetectionRuleBuilder<Tree>()
+                .createDetectionRule()
+                .forObjectTypes("cryptography.hazmat.primitives.ciphers")
+                .forMethods("Cipher")
+                .withNamedMethodParameter(
+                        "algorithm",
+                        "cryptography.hazmat.primitives.ciphers.algorithms." + algorithm)
+                .shouldBeDetectedAs(new AlgorithmFactory<>())
+                .addDependingDetectionRules(followingNewCipherRules())
+                .withNamedMethodParameter("mode", "None")
+                .shouldBeDetectedAs(new ModeFactory<>())
+                .asChildOfParameterWithId(0)
+                .withOptionalNamedMethodParameter("backend", ANY) // cryptography < 3.1
+                .buildForContext(new CipherContext())
+                .inBundle(() -> "Pyca")
+                .withoutDependingDetectionRules();
+    }
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(NEW_CIPHER, STREAM_CIPHER);
+        final List<IDetectionRule<Tree>> rules = new LinkedList<>(List.of(NEW_CIPHER));
+        streamCiphers.forEach(algorithm -> rules.add(streamCipher(algorithm)));
+        return rules;
     }
 }

@@ -160,9 +160,10 @@ public final class PycaRSA extends DetectionRuleSet<Tree> {
                     .createDetectionRule()
                     .forObjectTypes(RSA_TYPE)
                     .forMethods("generate_private_key")
-                    .withMethodParameter(ANY)
-                    .withMethodParameter("int")
+                    .withNamedMethodParameter("public_exponent", ANY)
+                    .withNamedMethodParameter("key_size", "int")
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
+                    .withOptionalNamedMethodParameter("backend", ANY) // cryptography < 3.1
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "RSA")))
                     .inBundle(() -> "Pyca")
                     .withDependingDetectionRules(List.of(SIGN_RSA /*,VERIFY_RSA*/, DECRYPT_RSA));

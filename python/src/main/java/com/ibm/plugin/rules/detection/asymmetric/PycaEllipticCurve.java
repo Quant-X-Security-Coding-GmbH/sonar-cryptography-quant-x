@@ -97,8 +97,9 @@ public final class PycaEllipticCurve extends DetectionRuleSet<Tree> {
                     .createDetectionRule()
                     .forObjectTypes(TYPE)
                     .forMethods(GENERATE_METHOD)
-                    .withMethodParameter(ANY)
+                    .withNamedMethodParameter("curve", ANY)
                     .shouldBeDetectedAs(new CurveFactory<>())
+                    .withOptionalNamedMethodParameter("backend", ANY) // cryptography < 3.1
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "EC")))
                     .inBundle(() -> "Pyca")
                     .withDependingDetectionRules(List.of(SIGN_EC, KEY_EXCHANGE_EC));
@@ -108,9 +109,10 @@ public final class PycaEllipticCurve extends DetectionRuleSet<Tree> {
                     .createDetectionRule()
                     .forObjectTypes(TYPE)
                     .forMethods("derive_private_key")
-                    .withMethodParameter(ANY)
-                    .withMethodParameter(ANY)
+                    .withNamedMethodParameter("private_value", ANY)
+                    .withNamedMethodParameter("curve", ANY)
                     .shouldBeDetectedAs(new CurveFactory<>())
+                    .withOptionalNamedMethodParameter("backend", ANY) // cryptography < 3.1
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "EC")))
                     .inBundle(() -> "Pyca")
                     .withDependingDetectionRules(List.of(SIGN_EC, KEY_EXCHANGE_EC));

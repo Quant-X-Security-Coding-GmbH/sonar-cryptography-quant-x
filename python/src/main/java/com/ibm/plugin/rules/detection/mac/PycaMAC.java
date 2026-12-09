@@ -40,8 +40,10 @@ public final class PycaMAC extends DetectionRuleSet<Tree> {
                     .createDetectionRule()
                     .forObjectTypes("cryptography.hazmat.primitives.cmac")
                     .forMethods("CMAC")
-                    .withMethodParameter("cryptography.hazmat.primitives.ciphers.algorithms.*")
+                    .withNamedMethodParameter(
+                            "algorithm", "cryptography.hazmat.primitives.ciphers.algorithms.*")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .withOptionalNamedMethodParameter("backend", ANY) // cryptography < 3.1
                     .buildForContext(new MacContext(Map.of("kind", "cmac")))
                     .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
@@ -51,11 +53,13 @@ public final class PycaMAC extends DetectionRuleSet<Tree> {
                     .createDetectionRule()
                     .forObjectTypes("cryptography.hazmat.primitives.hmac")
                     .forMethods("HMAC")
-                    .withMethodParameter(ANY)
-                    .withMethodParameter(
+                    .withNamedMethodParameter("key", ANY)
+                    .withNamedMethodParameter(
+                            "algorithm",
                             "cryptography.hazmat.primitives.hashes.*") // Accepts only hashes (not
                     // pre-hashes)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .withOptionalNamedMethodParameter("backend", ANY) // cryptography < 3.1
                     .buildForContext(new MacContext(Map.of("kind", "hmac")))
                     .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();

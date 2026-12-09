@@ -47,9 +47,10 @@ public final class PycaDiffieHellman extends DetectionRuleSet<Tree> {
                     .createDetectionRule()
                     .forObjectTypes(TYPE)
                     .forMethods("generate_parameters")
-                    .withMethodParameter(ANY)
-                    .withMethodParameter("int")
+                    .withNamedMethodParameter("generator", ANY)
+                    .withNamedMethodParameter("key_size", "int")
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
+                    .withOptionalNamedMethodParameter("backend", ANY) // cryptography < 3.1
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "DH")))
                     .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
