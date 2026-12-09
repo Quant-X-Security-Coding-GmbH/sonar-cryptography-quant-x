@@ -310,22 +310,25 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
         }
         ExpressionList lhsExpressionList = assignmentStatement.lhsExpressions().get(0);
 
+        // Unpacking (`a, b = ...`, `[a] = ...`, `a, *b = ...`) and subscript targets
+        // (`d["k"] = ...`) bind no single symbol that later calls could be traced to: the call is
+        // still detected, just without a variable to follow.
         List<Expression> lhsExpressions = lhsExpressionList.expressions();
         if (lhsExpressions.size() != 1) {
-            throw new UnsupportedOperationException(
-                    "Unimplemented case when there are multiple expressions.");
+            return Optional.empty();
         }
 
         Expression lhsExpression = lhsExpressions.get(0);
+        Symbol symbol = null;
         if (lhsExpression.is(Tree.Kind.NAME)) {
-            Symbol symbol = ((Name) lhsExpression).symbol();
-            return Optional.of(TraceSymbol.createFrom(symbol));
+            symbol = ((Name) lhsExpression).symbol();
         } else if (lhsExpression.is(Tree.Kind.QUALIFIED_EXPR)) {
-            Symbol symbol = ((QualifiedExpression) lhsExpression).symbol();
-            return Optional.of(TraceSymbol.createFrom(symbol));
+            symbol = ((QualifiedExpression) lhsExpression).symbol();
         }
-
-        throw new UnsupportedOperationException("Unimplemented case.");
+        if (symbol == null) {
+            return Optional.empty();
+        }
+        return Optional.of(TraceSymbol.createFrom(symbol));
     }
 
     @Override
