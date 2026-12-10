@@ -71,6 +71,29 @@ class JavaIndexServiceTest {
     }
 
     @Test
+    void indexesGradleModulesWithBuildFilesNamedAfterTheModule(@TempDir Path projectRoot)
+            throws ClientDisconnected, IOException {
+        // Spring's layout: settings.gradle sets buildFileName to "<module>.gradle"
+        Files.writeString(projectRoot.resolve("settings.gradle"), "rootProject.name = 'demo'\n");
+        Files.writeString(projectRoot.resolve("build.gradle"), "// root without sources\n");
+        for (String module : List.of("buildSrc", "crypto")) {
+            Path directory = projectRoot.resolve(module);
+            Path sources = Files.createDirectories(directory.resolve("src/main/java"));
+            String buildFile = module.equals("crypto") ? "crypto.gradle" : "build.gradle";
+            Files.writeString(directory.resolve(buildFile), "// gradle build\n");
+            Files.writeString(sources.resolve("Source.java"), "class Source {}");
+        }
+
+        final JavaIndexService javaIndexService = new JavaIndexService(projectRoot.toFile());
+        final List<ProjectModule> projectModules = javaIndexService.index(null);
+
+        assertThat(javaIndexService.getMainBuildType()).contains(JavaBuildType.GRADLE);
+        assertThat(projectModules)
+                .extracting(ProjectModule::identifier)
+                .containsExactlyInAnyOrder("buildSrc", "crypto");
+    }
+
+    @Test
     void plain() throws ClientDisconnected {
         final JavaIndexService javaIndexService =
                 new JavaIndexService(new File("src/test/files/java/plain"));

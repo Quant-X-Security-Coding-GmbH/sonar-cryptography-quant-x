@@ -22,10 +22,16 @@ package org.pqca.indexing.python;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.pqca.errors.ClientDisconnected;
 import org.pqca.indexing.ProjectModule;
+import org.sonar.api.batch.fs.InputFile;
 
 class PythonIndexServiceTest {
     @Test
@@ -43,5 +49,39 @@ class PythonIndexServiceTest {
         assertThat(projectModules).hasSize(1);
         final ProjectModule projectModule = projectModules.getFirst();
         assertThat(projectModule.inputFileList()).hasSize(1);
+    }
+
+    @Test
+    void testDefaultExclusionOfTestFiles(@TempDir Path project)
+            throws ClientDisconnected, IOException {
+        final List<String> kept =
+                List.of(
+                        "pkg/crypto_util.py",
+                        "pkg/latest.py",
+                        "pkg/contest_util.py",
+                        "pkg/attest/digest.py",
+                        "pkg/SelfTest/__init__.py");
+        final List<String> excluded =
+                List.of(
+                        "pkg/test_crypto.py",
+                        "pkg/crypto_test.py",
+                        "pkg/test.py",
+                        "pkg/SelfTest/Cipher/test_CTR.py",
+                        "tests/helpers.py",
+                        "test/helpers.py",
+                        "src/test/helpers.py");
+        Files.writeString(project.resolve("pyproject.toml"), "[project]\nname = \"demo\"\n");
+        for (String file : Stream.concat(kept.stream(), excluded.stream()).toList()) {
+            final Path path = project.resolve(file);
+            Files.createDirectories(path.getParent());
+            Files.writeString(path, "from Crypto.Hash import SHA256\n\nSHA256.new(b\"data\")\n");
+        }
+
+        final List<ProjectModule> projectModules =
+                new PythonIndexService(project.toFile()).index(null);
+        assertThat(projectModules).hasSize(1);
+        assertThat(projectModules.getFirst().inputFileList())
+                .map(InputFile::relativePath)
+                .containsExactlyInAnyOrderElementsOf(kept);
     }
 }

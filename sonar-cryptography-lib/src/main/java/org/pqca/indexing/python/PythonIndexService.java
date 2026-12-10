@@ -42,7 +42,15 @@ public final class PythonIndexService extends IndexingService {
     @Override
     public void setExcludePatterns(@Nullable List<String> patterns) {
         if (patterns == null) {
-            super.setExcludePatterns(List.of("src/test/", "tests/", "/test_*\\.py$", "test\\.py$"));
+            // Regexes on the path relative to the project, matched at path-segment boundaries:
+            // test directories and pytest's test file names (test_*.py, *_test.py)
+            super.setExcludePatterns(
+                    List.of(
+                            "(^|/)src/test/",
+                            "(^|/)tests?/",
+                            "(^|/)test_[^/]*\\.py$",
+                            "_test\\.py$",
+                            "(^|/)test\\.py$"));
         } else {
             super.setExcludePatterns(patterns);
         }
