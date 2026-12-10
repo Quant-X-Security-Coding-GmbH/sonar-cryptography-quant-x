@@ -8,10 +8,19 @@ This repository contains a SonarQube Plugin that detects cryptographic assets
 in source code and generates [CBOM](https://cyclonedx.org/capabilities/cbom/).
 It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 
+> [!IMPORTANT]
+> **Review NIST P-256 use.** Reports of a break in NIST P-256 remain publicly unverified
+> as of December 8, 2026. Chrome plans to stop trusting ECDSA P-256 certificate authority
+> keys starting March 15, 2027.
+> [Chrome announcement](https://blog.google/security/keeping-https-connections-safe-in-chrome/)
+>
+> The plugin can flag P-256 use in your source code to help you plan a post-quantum migration.
+> [Enable the NIST P-256 review rule](#review-nist-p256).
+
 ## Table of Contents
 
 - [Version compatibility](#version-compatibility)
-- [Supported languages and libraries](#supported-languages-and-libraries)
+- [Language and behavior support](#language-and-behavior-support)
 - [Installation](#installation)
 - [Using](#using)
 - [Example Output](#example-output)
@@ -24,32 +33,101 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 
 | Plugin Version  | SonarQube Version              |
 |-----------------|--------------------------------|
-| 1.8.0 (in development) | SonarQube 26.1 and up          |
+| 1.8.0           | SonarQube 26.1 and up          |
 | 1.3.7 to 1.7.x  | SonarQube 9.9 (LTS) and up     |
 | 1.3.2 and 1.3.6 | SonarQube 9.8 (LTS) up to 10.8 | 
 | 1.2.0 to 1.3.1  | SonarQube 9.8 (LTS) up to 10.4 |      
 
 
-## Supported languages and libraries
+## Language and behavior support
+
+### Supported languages and libraries
 
 | Language | Cryptographic Library                                                                         | Coverage         |
 |----------|-----------------------------------------------------------------------------------------------|------------------|
-| Java     | [JCA](https://docs.oracle.com/javase/8/docs/technotes/guides/security/crypto/CryptoSpec.html) | 100%             |
+| `java`   | [JCA](https://docs.oracle.com/javase/8/docs/technotes/guides/security/crypto/CryptoSpec.html) | 100%             |
 |          | [BouncyCastle](https://github.com/bcgit/bc-java) (*light-weight API*)                         | 100%[^1]         |
-| Python   | [pyca/cryptography](https://cryptography.io/en/latest/)                                       | 100%             |
-| Go       | [crypto](https://pkg.go.dev/crypto) (*standard library*)                                      | 100%[^2]         |
+| `python` | [pyca/cryptography](https://cryptography.io/en/latest/)                                       | 100%             |
+| `go`     | [crypto](https://pkg.go.dev/crypto) (*standard library*)                                      | 100%[^2]         |
 |          | [golang.org/x/crypto](https://pkg.go.dev/golang.org/x/crypto)                                 | Partial[^3]      |
-| C#       | [System.Security.Cryptography](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography) | In development[^4] |
+| `csharp` | [System.Security.Cryptography](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography) | In development[^4] |
 
 [^1]: We only cover the BouncyCastle *light-weight API* according to [this specification](https://javadoc.io/static/org.bouncycastle/bctls-jdk14/1.80/specifications.html)
 [^2]: All packages under [`crypto`](https://pkg.go.dev/crypto@go1.25.6#section-directories) are covered except `crypto/x509`
 [^3]: Covers `golang.org/x/crypto/hkdf`, `golang.org/x/crypto/pbkdf2`, and `golang.org/x/crypto/sha3`
 [^4]: C# support uses a custom ANTLR grammar (targeting up to C# 13; published from [github.com/fynnth/cbomkit-csharp-parser](https://github.com/fynnth/cbomkit-csharp-parser)) to parse source files directly. Detection rules cover 95 of the 97 algorithm-bearing classes of `System.Security.Cryptography`; the two exceptions, `CryptoStream` and `PemEncoding`, name no algorithm of their own. **Not yet meant for production usage!** Beyond the algorithm, the rules capture the parameters that decide whether a component is sound: key sizes, elliptic curves, PBKDF2 and HKDF iteration counts, salt and derived-key lengths, signature digests, RSA signature and OAEP paddings including the OAEP digest, AEAD nonce and tag lengths, cipher modes and paddings, and post-quantum parameter sets. Parameters are matched by their .NET names and declared types rather than by argument position, so a value is placed correctly across overloads that reorder it and across keyword arguments written out of order. The engine resolves a value when it is syntactically certain: literals, locals with a single assignment, `const`s, class fields the class never reassigns, `new byte[n]` and `stackalloc byte[n]` lengths, simple arithmetic, and — file-wide — a parameter whose callers all pass the same value and a call to a local method with a single return value. Object initializers, alias variables, chained calls and expression-bodied members are understood; control flow inside a method (`if`/`for`/`while`/`using`/`try`/`lock`/`fixed`/`switch`) does not interrupt variable tracking; and code inside a `#if` region is analysed, in every branch where that is valid C# and otherwise in the first branch of each chain, since a bill of materials should list the cryptography a build configuration can reach without losing the file when a conditional splits a single construct. The static one-shot helpers `HashData` and `TryHashData` are detected in their own right, because they have no creation call for an algorithm to be attached to. A creation that is not a statement of its own is a call site too: a field or auto-property initializer, one handed straight to another constructor or method, and object- and collection-initializer values. A key taken from an X.509 certificate is recorded as private or public key material — in both the extension-method and the static spelling of those accessors — so a CBOM reader can tell a key whose length only the certificate knows from one the engine failed to resolve. The neighbouring namespaces whose calls state an algorithm are covered too: certificate requests, signature generators and thumbprints (`X509Certificates`); PFX integrity MACs and RFC 3161 timestamp requests (`Pkcs`); the digest, signature and encryption URIs of XML Signature and XML Encryption (`Xml`); and `CoseSigner` (`Cose`). The `PbeParameters` that protect an exported key or certificate are detected with their cipher, hash and iteration count. **Known limitations:** nothing resolves across file boundaries; there is no semantic type checker, so two overloads that share an arity and differ only in a parameter type this engine cannot tell apart are not separated; and values that depend on evaluating control flow (a ternary with differing branches, an element access, a `switch` expression) are deliberately left unresolved rather than guessed. Having no value is not the same as containing nothing, though: the creations written in a ternary or `switch` expression arm, in a collection expression (including under the spread operator) and in a lambda's expression body are reported as the call sites they are, since whichever branch runs, the code constructs what the arm says it does. The factory-delegate idiom `symmetricAlgorithmFactory: () => Aes.Create()` is covered for that reason, and so is the initializer of a target-typed `new()`, which names no type to report but is where such code often puts the algorithm.
 
+<details>
+<summary>How to support a new language or library</summary>
+
 > [!NOTE]
 > The plugin is designed in a modular way so that it can be extended to support additional languages and recognition rules to support more libraries.
 > - To add support for another language or cryptography library, see [*Extending the Sonar Cryptography Plugin to add support for another language or cryptography library*](./docs/LANGUAGE_SUPPORT.md)
 > - If you just want to know more about the syntax for writing new detection rules, see [*Writing new detection rules for the Sonar Cryptography Plugin*](./docs/DETECTION_RULE_STRUCTURE.md)
+
+</details>
+
+### Security behavior coverage
+
+Experimental CBOM annotations use the draft CycloneDX threat-modeling taxonomy to describe how the
+scanned application uses cryptography.
+
+CycloneDX explains the behavior model and its use cases in the
+[Describing Behavior guide](https://github.com/CycloneDX/guides/blob/main/Design-Assurance/en/0x22-Describing-Behavior.md)
+and the [CycloneDX 2.0 announcement](https://cyclonedx.org/news/cyclonedx-v2.0-coming-soon/).
+
+<details>
+<summary>Behavior coverage by CycloneDX identifier</summary>
+
+| Behavior (under `security:cryptography`) | Status | Example evidence |
+| --- | --- | --- |
+| `authenticates` | Supported | Recognized authentication API use in `java`, such as JWT verification or a mutual TLS check |
+| `checksRevocation` | To do | |
+| `decryptsData` | Supported | Decryption operation or detected cipher |
+| `decryptsDataAtRest` | To do | |
+| `decryptsDataInTransit` | To do | |
+| `decryptsDisk` | To do | |
+| `decryptsSecret` | To do | |
+| `destroysKey` | To do | |
+| `encryptsData` | Supported | Encryption operation or detected cipher |
+| `encryptsDataAtRest` | To do | |
+| `encryptsDataInTransit` | To do | |
+| `encryptsDisk` | To do | |
+| `encryptsSecret` | To do | |
+| `ensuresAccountability` | To do | |
+| `ensuresConfidentiality` | Supported | Encryption, decryption, or key encapsulation operation |
+| `ensuresIntegrity` | Supported | Message digest, MAC, or signature verification |
+| `ensuresNonRepudiation` | Supported | Signing operation or detected signature algorithm |
+| `exchangesKey` | Supported | Key agreement or key encapsulation |
+| `generatesKey` | Supported | Key generation or generic key derivation |
+| `generatesRandomValue` | Supported | Cryptographic random number generator |
+| `hashesData` | Supported | Message digest or digest operation |
+| `hashesPassword` | Supported | Password-based key derivation |
+| `identifies` | To do | |
+| `issuesCertificate` | To do | |
+| `preservesPrivacy` | To do | |
+| `presentsClientCertificate` | To do | |
+| `presentsServerCertificate` | To do | |
+| `retrievesKey` | To do | |
+| `revokesCertificate` | To do | |
+| `rotatesKey` | To do | |
+| `signsCode` | To do | |
+| `signsData` | Supported | Signing operation or detected signature algorithm |
+| `signsDocument` | To do | |
+| `storesKey` | To do | |
+| `usesIdentity` | Supported | Principal lookup or mutual TLS identity check in `java` |
+| `validatesCertificate` | To do | |
+| `validatesToken` | Supported | JWT verification or OAuth token introspection in `java` |
+| `verifiesCodeSignature` | To do | |
+| `verifiesDataSignature` | To do | |
+| `verifiesDocumentSignature` | To do | |
+| `verifiesHash` | To do | |
+| `verifiesSignature` | Supported | Verification operation or detected signature algorithm |
+| `wrapsKey` | Supported | Key wrapping, unwrapping, or detected key wrap algorithm |
+
+</details>
+
+See [Configuration](#configuration) to enable annotations and the [behavior annotations specification](docs/spec/crypto-behavior-taxonomy.md) for the full mapping.
 
 ## Installation
 
@@ -69,28 +147,16 @@ The plugin provides new rules regarding the use of cryptography for the language
 The default JAR provides the **Sonar Cryptography** rule repositories for Java
 (`sonar-java-crypto`), Python (`sonar-python-crypto`), and C# (`sonar-cs-crypto`).
 A build with Go support includes the `sonar-go-crypto` repository.
-If you enable the *Cryptographic Inventory (CBOM)* rule, a source code scan creates a cryptographic
-inventory by creating a [CBOM](https://cyclonedx.org/capabilities/cbom/) with all cryptographic
-assets and writing a `cbom.json` to the scan directory.
 
 ### Add Cryptography Rules to your Quality Profile
 
-This plugin incorporates rules specifically focused on cryptography.
+In SonarQube, enable the rules you want to run in each language's active quality profile.
 
-> To generate a Cryptography Bill of Materials (CBOM), it is mandatory to activate the
-> *Cryptographic Inventory (CBOM)* rule.
-
-![Activate Rules Crypto Rules](docs/images/rules.png)
-
-The plugin currently ships these rules:
-
-| Rule                                                     | Languages            | Contributes to the CBOM |
-|----------------------------------------------------------|----------------------|-------------------------|
-| *Cryptographic Inventory (CBOM)*                         | Java, Python, C#, Go | yes                     |
-| *Do not use MD5 for cryptographic purposes like hashing* | Java, Python         | no                      |
-
-Only the *Cryptographic Inventory (CBOM)* rule writes a `cbom.json`; the other rules just raise
-issues on the scanned code. Future updates may introduce additional rules to expand functionality.
+| Rule | Languages | Result |
+| --- | --- | --- |
+| Cryptographic Inventory (CBOM) | `java`, `python`, `csharp`, `go` | Writes detected cryptographic assets to a CycloneDX `cbom.json` in the scan directory. |
+| <a name="review-nist-p256"></a>Review NIST P-256 use for post-quantum migration | `java`, `python`, `csharp`, `go` | Raises issues for uses of P-256 (`secp256r1` or `prime256v1`). |
+| Do not use MD5 for cryptographic purposes like hashing | `java`, `python` | Raises issues for cryptographic uses of MD5. |
 
 ### Scan Source Code
 
@@ -120,8 +186,7 @@ sonar-scanner -Dsonar.cryptoScanner.behaviors=true
 ```
 
 With the setting unset or `false`, the CBOM contains the crypto inventory without the
-`cbomkit:behaviors` property. This feature uses a draft CycloneDX taxonomy and may change in future
-versions. See the [behavior annotations specification](docs/spec/crypto-behavior-taxonomy.md).
+`cbomkit:behaviors` property.
 
 ### Visualizing your CBOM
 
@@ -251,7 +316,7 @@ mvn spotless:check
 
 The default build includes Java, Python, and C#. To choose the languages or
 include Go, activate `assemble` with one or more of the `java`, `python`,
-`csharp`, and `go` profiles. This command builds a JAR for Go and C#.
+`csharp`, and `go` profiles.[^analyzer-licensing] This command builds a JAR for Go and C#.
 
 ```bash
 mvn clean package -Passemble,go,csharp
@@ -261,6 +326,8 @@ Find the JAR in `sonar-cryptography-plugin/target/`. Custom builds append the
 language IDs in alphabetical order, so this build produces
 `sonar-cryptography-plugin-<version>-csharp-go.jar`. Install one plugin JAR per
 SonarQube instance.
+
+[^analyzer-licensing]: We introduced these build profiles because SonarSource moved its analyzers from LGPLv3 to the Sonar Source-Available License v1.0 (SSAL). The plugin uses the Java and Python analyzers installed in SonarQube, and SonarGo is bundled only when the `go` profile is selected. See [SonarSource's licensing announcement](https://www.sonarsource.com/blog/better-free-sonarqube-experience/) and the [License section](#license).
 
 ## Help and troubleshooting
 
@@ -284,10 +351,12 @@ The independently authored code in this repository is licensed under the
 subject to its individual-file licence notices. These JARs include
 `META-INF/THIRD-PARTY-NOTICES.txt`, the analyzer's original legal files under
 `META-INF/third-party/analyzers/`, and its matching Maven source JAR under
-`META-INF/third-party/analyzer-sources/`. A pinned public sonar-go source ZIP in the
-same directory also provides the native Go bridge, shaded Go modules and build
-scripts. The notices record the Maven and native build revisions, the public
-source snapshot, and how the sources were matched to the published binaries.
+`META-INF/third-party/analyzer-sources/`. A pinned public SonarGo source ZIP in
+the same directory contains source code and build scripts for the native
+`sonar-go-to-slang` converter and the analyzer's shaded Java modules. The
+converter executables come from the SonarGo dependency. The notices record the
+Maven and native build revisions, the public source snapshot, and how the
+sources were matched to the published binaries.
 
 These packaging materials do not establish that every use is permitted by SSAL.
 The permitted-purpose restrictions and the provenance and licence notices of
